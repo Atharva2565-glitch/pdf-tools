@@ -2,6 +2,10 @@
 
 Free PDF utilities that run **100% in your browser** — merge PDFs, turn images into a PDF, split/extract pages, and compress files. No uploads, no signup, no watermark, no file-size tricks: your documents never leave your device.
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-2ea44f?style=for-the-badge)](https://atharva2565-glitch.github.io/pdf-tools/)
+[![GitHub Stars](https://img.shields.io/github/stars/Atharva2565-glitch/pdf-tools?style=for-the-badge)](https://github.com/Atharva2565-glitch/pdf-tools/stargazers)
+![License](https://img.shields.io/github/license/Atharva2565-glitch/pdf-tools?style=for-the-badge)
+
 ![Merge PDFs panel with two queued files, ready to merge](docs/screenshot.png)
 
 **Live demo:** https://atharva2565-glitch.github.io/pdf-tools/
@@ -53,6 +57,10 @@ docs/        # screenshot used above
 ## Tech
 
 HTML · CSS · Vanilla JavaScript · pdf-lib + PDF.js (CDNs) — no backend, no build step.
+
+## ⭐ Star this repo
+
+If this saved you an upload (and the "sign up to download" wall), a star helps others find it — thank you!
 
 ## Author
 
