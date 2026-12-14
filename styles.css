@@ -322,6 +322,42 @@ select:focus, input:focus { outline: 2px solid var(--red); outline-offset: 1px; 
 .foot { text-align: center; color: var(--muted); font-size: 0.88rem; margin-top: 20px; line-height: 1.6; }
 .foot a { color: var(--red-dark); font-weight: 700; }
 
+.page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.page-tile {
+  background: #fffaf5;
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  padding: 9px;
+  text-align: center;
+}
+.page-tile canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.page-tile .page-label { font-weight: 700; font-size: 0.85rem; margin: 8px 0 7px; }
+.page-tile .page-actions { display: flex; gap: 6px; justify-content: center; }
+.page-tile .page-actions .mini-btn { width: auto; padding: 0 11px; font-weight: 700; }
+.page-tile.deleted { opacity: 0.45; }
+.page-tile.deleted .page-label { text-decoration: line-through; }
+.page-tile.deleted canvas { filter: grayscale(1); }
+
+.faq { margin-top: 18px; }
+.faq h2 { margin-bottom: 10px; }
+.faq details { border-top: 1px solid var(--line); padding: 11px 2px; }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { font-weight: 700; cursor: pointer; color: #431407; }
+.faq summary:hover { color: var(--red-dark); }
+.faq details p { color: var(--muted); line-height: 1.65; margin: 8px 0 2px; }
+
 @media (max-width: 640px) {
   .split-options, .options-row { grid-template-columns: 1fr; }
   .card { padding: 18px 14px; }

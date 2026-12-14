@@ -4,18 +4,58 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#991b1b">
-    <meta name="description" content="PDF Tools — merge PDFs, turn images into PDF, split and extract pages, and compress PDFs. Free, private, 100% in your browser. Files never leave your device.">
+    <meta name="description" content="PDF Tools — merge PDFs, turn images into PDF, split and extract pages, compress PDFs to a target size, rotate/delete pages and convert PDF pages to images. Free, private, 100% in your browser. Files never leave your device.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23dc2626'/%3E%3Ctext x='32' y='44' font-family='monospace' font-size='24' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3EPDF%3C/text%3E%3C/svg%3E">
-    <title>PDF Tools — Merge, Split, Compress &amp; Images to PDF (Free, Private)</title>
+    <link rel="canonical" href="https://atharva2565-glitch.github.io/pdf-tools/">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PDF Tools">
+    <meta property="og:title" content="PDF Tools — Merge, Split, Compress, Rotate &amp; PDF to Images (Free, Private)">
+    <meta property="og:description" content="Free PDF tools that run 100% in your browser: merge PDFs, images to PDF, split/extract pages, compress to a target size, rotate/delete pages and convert PDF pages to images. No uploads, no signup, no watermark.">
+    <meta property="og:url" content="https://atharva2565-glitch.github.io/pdf-tools/">
+    <meta property="og:image" content="https://atharva2565-glitch.github.io/pdf-tools/docs/social-preview.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PDF Tools — Merge, Split, Compress, Rotate &amp; PDF to Images (Free, Private)">
+    <meta name="twitter:description" content="Free PDF tools that run 100% in your browser. Files never leave your device — no uploads, no signup, no watermark.">
+    <meta name="twitter:image" content="https://atharva2565-glitch.github.io/pdf-tools/docs/social-preview.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <title>PDF Tools — Merge, Split, Compress, Rotate &amp; PDF to Images (Free, Private)</title>
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "PDF Tools",
+          "url": "https://atharva2565-glitch.github.io/pdf-tools/",
+          "applicationCategory": "UtilitiesApplication",
+          "operatingSystem": "Any (web browser)",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "description": "Free browser-based PDF utilities: merge PDFs, images to PDF, split and extract pages, compress to a target size, rotate and delete pages, and convert PDF pages to PNG/JPG images. Everything runs locally — files are never uploaded."
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            { "@type": "Question", "name": "Are these PDF tools really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no signup, no watermark and no file limit — every tool runs in your browser." } },
+            { "@type": "Question", "name": "Are my files uploaded to a server?", "acceptedAnswer": { "@type": "Answer", "text": "No. All processing happens locally on your device with pdf-lib and PDF.js, so your documents never leave your computer or phone." } },
+            { "@type": "Question", "name": "How do I compress a PDF below 100 KB for an online form?", "acceptedAnswer": { "@type": "Answer", "text": "Open the Compress tab, set the target to 100 KB (the 'online forms' preset), and download the result. The tool first tries lossless compression, then re-renders pages at lower quality until the file fits your target." } },
+            { "@type": "Question", "name": "How do I convert PDF pages to images?", "acceptedAnswer": { "@type": "Answer", "text": "Open the PDF to Images tab, drop your PDF, choose PNG or JPG and a resolution, then download each page image or all of them as a ZIP." } },
+            { "@type": "Question", "name": "Can I rotate or delete pages from a PDF?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Organize tab shows a thumbnail of every page. Use the rotate button to turn a page 90 degrees, or delete the pages you do not need, then create the new PDF." } }
+          ]
+        }
+      ]
+    }
+    </script>
 </head>
 <body>
     <main class="shell">
         <header class="hero">
             <p class="eyebrow">Free forever · Private by design</p>
             <h1>PDF <span>Tools</span></h1>
-            <p class="subtitle">Merge, split, compress and create PDFs — right in your browser. Your files are never uploaded anywhere.</p>
+            <p class="subtitle">Merge, split, compress, rotate and convert PDFs — right in your browser. Your files are never uploaded anywhere.</p>
         </header>
 
         <p class="lib-error" id="libError" hidden>⚠️ The PDF engine (pdf-lib) couldn't load — check your internet connection and reload the page.</p>
@@ -25,6 +65,8 @@
             <button type="button" class="tool-tab" data-tool="images">🖼️ Images to PDF</button>
             <button type="button" class="tool-tab" data-tool="split">✂️ Split / Extract</button>
             <button type="button" class="tool-tab" data-tool="compress">🗜️ Compress</button>
+            <button type="button" class="tool-tab" data-tool="organize">🧭 Rotate / Delete Pages</button>
+            <button type="button" class="tool-tab" data-tool="toimages">🖼️ PDF to Images</button>
         </nav>
 
         <!-- ============ MERGE ============ -->
@@ -129,9 +171,10 @@
                     <input id="compressTargetKb" type="number" min="10" step="10" value="1000">
                 </label>
                 <div class="target-chips" role="group" aria-label="Target size presets">
-                    <button type="button" class="preset" data-kb="200">200 KB</button>
-                    <button type="button" class="preset" data-kb="500">500 KB</button>
-                    <button type="button" class="preset" data-kb="1000">1 MB</button>
+                    <button type="button" class="preset" data-kb="100">100 KB · online forms</button>
+                    <button type="button" class="preset" data-kb="200">200 KB · college forms</button>
+                    <button type="button" class="preset" data-kb="500">500 KB · email</button>
+                    <button type="button" class="preset" data-kb="1000">1 MB · WhatsApp</button>
                     <button type="button" class="preset" data-kb="2000">2 MB</button>
                     <button type="button" class="preset" data-kb="5000">5 MB</button>
                 </div>
@@ -148,13 +191,88 @@
             <div class="result-box" id="compressResult" hidden></div>
         </section>
 
+        <!-- ============ ORGANIZE (ROTATE / DELETE) ============ -->
+        <section class="card tool-panel" id="panel-organize" aria-label="Rotate or delete PDF pages" hidden>
+            <h2>🧭 Rotate / Delete Pages</h2>
+            <p class="panel-sub">See every page as a thumbnail. Tap ⟳ to rotate a page 90°, ✕ to remove it — then create the new PDF.</p>
+            <div class="dropzone" id="organizeDrop" tabindex="0" role="button" aria-label="Drop a PDF file here or click to browse">
+                <div class="drop-icon">🧭</div>
+                <p><b>Drop a PDF here</b> or click to browse</p>
+                <small>One file at a time · page previews load in your browser</small>
+            </div>
+            <input type="file" id="organizeInput" accept="application/pdf,.pdf" hidden>
+            <div class="single-file" id="organizeFileInfo" hidden></div>
+            <p class="empty-note" id="organizeEmpty">No file yet — previews will appear here.</p>
+            <div class="page-grid" id="organizeGrid" hidden></div>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="organizeBtn" disabled>Create organized PDF</button>
+            </div>
+            <div class="result-box" id="organizeResult" hidden></div>
+        </section>
+
+        <!-- ============ PDF TO IMAGES ============ -->
+        <section class="card tool-panel" id="panel-toimages" aria-label="Convert PDF pages to images" hidden>
+            <h2>🖼️ PDF to Images</h2>
+            <p class="panel-sub">Convert every PDF page into a PNG or JPG image — download pages one by one, or all together as a ZIP.</p>
+            <div class="dropzone" id="toimagesDrop" tabindex="0" role="button" aria-label="Drop a PDF file here or click to browse">
+                <div class="drop-icon">🖼️</div>
+                <p><b>Drop a PDF here</b> or click to browse</p>
+                <small>One file at a time · rendered locally at your chosen resolution</small>
+            </div>
+            <input type="file" id="toimagesInput" accept="application/pdf,.pdf" hidden>
+            <div class="single-file" id="toimagesFileInfo" hidden></div>
+            <div class="options-row">
+                <label>Image format
+                    <select id="toimagesFormat">
+                        <option value="png" selected>PNG (sharp)</option>
+                        <option value="jpg">JPG (smaller files)</option>
+                    </select>
+                </label>
+                <label>Resolution
+                    <select id="toimagesScale">
+                        <option value="1">Screen (1×, fastest)</option>
+                        <option value="2" selected>Sharp (2×, recommended)</option>
+                        <option value="3">Print (3×, slowest)</option>
+                    </select>
+                </label>
+            </div>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="toimagesBtn" disabled>Convert pages to images</button>
+            </div>
+            <div class="result-box" id="toimagesResult" hidden></div>
+        </section>
+
         <section class="privacy-strip">
             🔒 <b>Private by design:</b> everything runs locally with pdf-lib. Your files are never uploaded, stored on a server, or tracked.
         </section>
 
+        <section class="card faq" aria-label="Frequently asked questions">
+            <h2>Frequently asked questions</h2>
+            <details>
+                <summary>Are these PDF tools really free?</summary>
+                <p>Yes — no signup, no watermark, no file-size tricks and no "pay to download". Every tool runs entirely in your browser, so there is no server cost to pass on to you.</p>
+            </details>
+            <details>
+                <summary>Are my files uploaded anywhere?</summary>
+                <p>No. Merging, splitting, compressing, rotating and converting all happen locally with pdf-lib and PDF.js. Your documents never leave your device — you can even disconnect after the page loads and keep working (the app also works offline once loaded).</p>
+            </details>
+            <details>
+                <summary>How do I compress a PDF below 100 KB for an online form?</summary>
+                <p>Open the Compress tab, pick the "100 KB · online forms" preset (college portals often allow 200 KB), and download the result. The tool tries lossless compression first, then re-renders pages at decreasing quality until the file fits your target.</p>
+            </details>
+            <details>
+                <summary>How do I convert PDF pages to images?</summary>
+                <p>Open the PDF to Images tab, drop your PDF, choose PNG or JPG and a resolution, then download each page image — or all pages together as a ZIP file.</p>
+            </details>
+            <details>
+                <summary>Can I rotate a scanned page or delete a page?</summary>
+                <p>Yes. The Rotate / Delete tab shows a thumbnail of every page. Use ⟳ to rotate a page 90° (great for sideways scans) or ✕ to remove pages you don't need, then create the new PDF.</p>
+            </details>
+        </section>
+
         <footer class="foot">
             PDF Tools by <a href="https://atharva2565-glitch.github.io/code-with-atharva-portfolio/">Atharva Suryawanshi</a> ·
-            Powered by <a href="https://pdf-lib.js.org" target="_blank" rel="noreferrer">pdf-lib</a>
+            Powered by <a href="https://pdf-lib.js.org" target="_blank" rel="noreferrer">pdf-lib</a> · <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noreferrer">PDF.js</a>
         </footer>
     </main>
 

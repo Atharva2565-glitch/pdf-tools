@@ -51,6 +51,21 @@
     return a;
   }
 
+  function makeBlobDownloadButton(label, blob, filename) {
+    var a = document.createElement('a');
+    a.className = 'btn primary small';
+    a.textContent = label;
+    a.download = filename;
+    a.href = URL.createObjectURL(blob);
+    return a;
+  }
+
+  function canvasToBlobData(canvas, mime, quality) {
+    return new Promise(function (resolve) {
+      canvas.toBlob(function (b) { resolve(b); }, mime, quality);
+    });
+  }
+
   function setBusy(btn, busy, busyText) {
     if (!btn) return;
     if (busy) {
@@ -421,7 +436,12 @@
     remove.title = 'Remove file';
     remove.addEventListener('click', function () {
       if (infoEl.id === 'splitFileInfo') { splitFile = null; splitPageCount = 0; $('splitBtn').disabled = true; $('splitResult').hidden = true; }
-      else { compressFile = null; $('compressBtn').disabled = true; $('compressResult').hidden = true; }
+      else if (infoEl.id === 'compressFileInfo') { compressFile = null; $('compressBtn').disabled = true; $('compressResult').hidden = true; }
+      else if (infoEl.id === 'organizeFileInfo') {
+        organizeFile = null; organizePages = []; organizeLoadToken++;
+        $('organizeGrid').innerHTML = ''; $('organizeGrid').hidden = true;
+        $('organizeEmpty').hidden = false; $('organizeBtn').disabled = true; $('organizeResult').hidden = true;
+      } else { toimagesFile = null; $('toimagesBtn').disabled = true; $('toimagesResult').hidden = true; }
       renderSingleFile(infoEl, null);
     });
 
@@ -589,9 +609,7 @@
   }
 
   function canvasToJpegBlob(canvas, quality) {
-    return new Promise(function (resolve) {
-      canvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', quality);
-    });
+    return canvasToBlobData(canvas, 'image/jpeg', quality);
   }
 
   async function rasterCompressToTarget(bytes, targetBytes) {
@@ -729,21 +747,301 @@
     }
   });
 
+  /* ---------------- organize: rotate / delete pages ---------------- */
+
+  var organizeFile = null;
+  var organizePages = []; // { index, rotation (user-added), baseRotation, deleted, canvas }
+  var organizePdfjsDoc = null;
+  var organizeLoadToken = 0;
+
+  function organizeTotalRotation(p) {
+    return ((p.baseRotation || 0) + (p.rotation || 0)) % 360;
+  }
+
+  async function renderOrganizeThumb(p) {
+    if (!organizePdfjsDoc || !p.canvas) return;
+    try {
+      var page = await organizePdfjsDoc.getPage(p.index + 1);
+      var base = page.getViewport({ scale: 1 });
+      var scale = 320 / base.width;
+      var viewport = page.getViewport({ scale: scale, rotation: organizeTotalRotation(p) });
+      p.canvas.width = Math.max(1, Math.floor(viewport.width));
+      p.canvas.height = Math.max(1, Math.floor(viewport.height));
+      var ctx = p.canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, p.canvas.width, p.canvas.height);
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      if (page.cleanup) page.cleanup();
+    } catch (e) { /* blank tile is fine */ }
+  }
+
+  function updateOrganizeButton() {
+    var alive = organizePages.filter(function (p) { return !p.deleted; }).length;
+    $('organizeBtn').disabled = !organizeFile || !libReady || alive === 0;
+  }
+
+  function renderOrganizeGrid() {
+    var grid = $('organizeGrid');
+    grid.innerHTML = '';
+    organizePages.forEach(function (p) {
+      var tile = document.createElement('div');
+      tile.className = 'page-tile' + (p.deleted ? ' deleted' : '');
+
+      var canvas = document.createElement('canvas');
+      p.canvas = canvas;
+      tile.appendChild(canvas);
+
+      var label = document.createElement('div');
+      label.className = 'page-label';
+      function paintLabel() {
+        label.textContent = 'Page ' + (p.index + 1) + (p.rotation ? ' · rotated ' + p.rotation + '°' : '');
+      }
+      paintLabel();
+      tile.appendChild(label);
+
+      var actions = document.createElement('div');
+      actions.className = 'page-actions';
+
+      var rotateBtn = document.createElement('button');
+      rotateBtn.type = 'button';
+      rotateBtn.className = 'mini-btn';
+      rotateBtn.textContent = '⟳ Rotate';
+      rotateBtn.title = 'Rotate this page 90 degrees';
+      rotateBtn.addEventListener('click', async function () {
+        p.rotation = (p.rotation + 90) % 360;
+        paintLabel();
+        $('organizeResult').hidden = true;
+        await renderOrganizeThumb(p);
+      });
+
+      var deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'mini-btn';
+      function paintDelete() { deleteBtn.textContent = p.deleted ? 'Undo' : '✕ Delete'; }
+      paintDelete();
+      deleteBtn.addEventListener('click', function () {
+        p.deleted = !p.deleted;
+        tile.classList.toggle('deleted', p.deleted);
+        paintDelete();
+        $('organizeResult').hidden = true;
+        updateOrganizeButton();
+      });
+
+      actions.appendChild(rotateBtn);
+      actions.appendChild(deleteBtn);
+      tile.appendChild(actions);
+      grid.appendChild(tile);
+    });
+
+    grid.hidden = organizePages.length === 0;
+    $('organizeEmpty').hidden = organizePages.length > 0;
+    updateOrganizeButton();
+    organizePages.forEach(function (p) { renderOrganizeThumb(p); });
+  }
+
+  async function handleOrganizeFiles(files) {
+    var pdfs = files.filter(isPdfFile);
+    if (!pdfs.length) { showToast('Only PDF files are supported here.'); return; }
+    if (!guardLib()) return;
+    var token = ++organizeLoadToken;
+    var file = pdfs[0];
+    try {
+      var pageCount = await loadSinglePdf(file, $('organizeFileInfo'));
+      var bytes = await file.arrayBuffer();
+      var doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      var pdfjs = await loadPdfJs();
+      organizePdfjsDoc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+      if (token !== organizeLoadToken) return;
+      organizeFile = file;
+      organizePages = [];
+      for (var i = 0; i < pageCount; i++) {
+        organizePages.push({
+          index: i,
+          rotation: 0,
+          baseRotation: doc.getPage(i).getRotation().angle || 0,
+          deleted: false,
+          canvas: null
+        });
+      }
+      renderSingleFile($('organizeFileInfo'), file, pageCount);
+      $('organizeResult').hidden = true;
+      renderOrganizeGrid();
+    } catch (e) {
+      if (token === organizeLoadToken) {
+        showToast('Could not read that PDF — it may be corrupted or password-protected.');
+      }
+    }
+  }
+
+  $('organizeBtn').addEventListener('click', async function () {
+    if (!guardLib() || !organizeFile) return;
+    var alive = organizePages.filter(function (p) { return !p.deleted; });
+    if (!alive.length) { showToast('Keep at least one page.'); return; }
+    var btn = $('organizeBtn');
+    setBusy(btn, true, 'Creating PDF…');
+    try {
+      var bytes = await organizeFile.arrayBuffer();
+      var src = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      var out = await PDFLib.PDFDocument.create();
+      var copied = await out.copyPages(src, alive.map(function (p) { return p.index; }));
+      copied.forEach(function (page, j) {
+        page.setRotation(PDFLib.degrees(organizeTotalRotation(alive[j])));
+        out.addPage(page);
+      });
+      var outBytes = await out.save();
+      var rotatedCount = alive.filter(function (p) { return p.rotation !== 0; }).length;
+      var removedCount = organizePages.length - alive.length;
+      var box = $('organizeResult');
+      box.hidden = false;
+      box.innerHTML = '';
+      var msg = document.createElement('div');
+      msg.innerHTML = 'Created a <b>' + alive.length + '-page PDF</b> · ' + fmtSize(outBytes.length) +
+        (rotatedCount ? ' · <b>' + rotatedCount + '</b> page(s) rotated' : '') +
+        (removedCount ? ' · <b>' + removedCount + '</b> page(s) removed' : '');
+      box.appendChild(msg);
+      box.appendChild(makeDownloadButton('⬇ Download organized.pdf', outBytes, 'organized.pdf'));
+      showToast('Organized PDF ready.');
+    } catch (e) {
+      showToast('Could not create that PDF: ' + (e.message || e));
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
+  /* ---------------- PDF to images ---------------- */
+
+  var toimagesFile = null;
+  var jszipPromise = null;
+
+  function loadJsZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (!jszipPromise) {
+      jszipPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+        s.onload = function () { resolve(window.JSZip); };
+        s.onerror = function () { reject(new Error('Could not load the ZIP library.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return jszipPromise;
+  }
+
+  async function handleToImagesFiles(files) {
+    var pdfs = files.filter(isPdfFile);
+    if (!pdfs.length) { showToast('Only PDF files are supported here.'); return; }
+    if (!guardLib()) return;
+    var file = pdfs[0];
+    try {
+      var pages = await loadSinglePdf(file, $('toimagesFileInfo'));
+      toimagesFile = file;
+      renderSingleFile($('toimagesFileInfo'), file, pages);
+      $('toimagesBtn').disabled = false;
+      $('toimagesResult').hidden = true;
+    } catch (e) {
+      showToast('Could not read that PDF — it may be corrupted or password-protected.');
+    }
+  }
+
+  $('toimagesBtn').addEventListener('click', async function () {
+    if (!toimagesFile) return;
+    var btn = $('toimagesBtn');
+    var format = $('toimagesFormat').value;
+    var scale = parseFloat($('toimagesScale').value) || 2;
+    var mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+    var ext = format === 'jpg' ? 'jpg' : 'png';
+    setBusy(btn, true, 'Converting…');
+    try {
+      var pdfjs = await loadPdfJs();
+      var bytes = await toimagesFile.arrayBuffer();
+      var src = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+      var box = $('toimagesResult');
+      box.hidden = false;
+      box.innerHTML = '';
+      var msg = document.createElement('div');
+      msg.innerHTML = 'Converted <b>' + src.numPages + ' page(s)</b> to ' + ext.toUpperCase() + ' at ' + scale + '× resolution:';
+      box.appendChild(msg);
+
+      var wrap = document.createElement('div');
+      wrap.className = 'page-downloads';
+      var blobs = [];
+      for (var i = 1; i <= src.numPages; i++) {
+        btn.textContent = 'Converting page ' + i + ' of ' + src.numPages + '…';
+        var page = await src.getPage(i);
+        var viewport = page.getViewport({ scale: scale });
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        if (page.cleanup) page.cleanup();
+        var blob = await canvasToBlobData(canvas, mime, 0.92);
+        var name = 'page-' + (i < 10 ? '0' : '') + i + '.' + ext;
+        blobs.push({ blob: blob, name: name });
+        wrap.appendChild(makeBlobDownloadButton('Page ' + i + ' · ' + fmtSize(blob.size), blob, name));
+      }
+      if (src.destroy) src.destroy();
+      box.appendChild(wrap);
+
+      if (blobs.length > 1) {
+        var zipBtn = document.createElement('button');
+        zipBtn.type = 'button';
+        zipBtn.className = 'btn primary small';
+        zipBtn.textContent = '⬇ Download all pages (.zip)';
+        zipBtn.addEventListener('click', async function () {
+          zipBtn.disabled = true;
+          var old = zipBtn.textContent;
+          zipBtn.textContent = 'Zipping…';
+          try {
+            var JSZipLib = await loadJsZip();
+            var archive = new JSZipLib();
+            blobs.forEach(function (b) { archive.file(b.name, b.blob); });
+            var zipBlob = await archive.generateAsync({ type: 'blob' });
+            downloadBlob(zipBlob, 'pdf-pages-images.zip', 'application/zip');
+            showToast('ZIP ready — all ' + blobs.length + ' pages included.');
+          } catch (e) {
+            showToast('Could not create the ZIP: ' + (e.message || e));
+          } finally {
+            zipBtn.disabled = false;
+            zipBtn.textContent = old;
+          }
+        });
+        box.appendChild(zipBtn);
+      }
+      showToast('Pages converted to images.');
+    } catch (e) {
+      showToast('Could not convert that PDF: ' + (e.message || e));
+    } finally {
+      setBusy(btn, false);
+    }
+  });
+
   /* ---------------- wire dropzones ---------------- */
 
   bindDropzone('mergeDrop', 'mergeInput', addMergeFiles);
   bindDropzone('imagesDrop', 'imagesInput', addImageFiles);
   bindDropzone('splitDrop', 'splitInput', handleSplitFiles);
   bindDropzone('compressDrop', 'compressInput', handleCompressFiles);
+  bindDropzone('organizeDrop', 'organizeInput', handleOrganizeFiles);
+  bindDropzone('toimagesDrop', 'toimagesInput', handleToImagesFiles);
 
   /* ---------------- init ---------------- */
 
   renderMergeList();
   renderImagesList();
   if (!libReady) {
-    ['mergeBtn', 'imagesBtn', 'splitBtn', 'compressBtn'].forEach(function (id) {
+    ['mergeBtn', 'imagesBtn', 'splitBtn', 'compressBtn', 'organizeBtn', 'toimagesBtn'].forEach(function (id) {
       var b = $(id);
       if (b) b.disabled = true;
+    });
+  }
+
+  /* Offline support (PWA): register the service worker over http(s). */
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline is a bonus, never fatal */ });
     });
   }
 
@@ -756,7 +1054,11 @@
         imageCount: imageFiles.length,
         hasSplit: !!splitFile,
         splitPages: splitPageCount,
-        hasCompress: !!compressFile
+        hasCompress: !!compressFile,
+        hasOrganize: !!organizeFile,
+        organizePages: organizePages.length,
+        organizeAlive: organizePages.filter(function (p) { return !p.deleted; }).length,
+        hasToImages: !!toimagesFile
       };
     }
   };
