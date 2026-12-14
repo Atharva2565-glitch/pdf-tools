@@ -255,6 +255,42 @@ select:focus, input:focus { outline: 2px solid var(--red); outline-offset: 1px; 
 .result-box .page-downloads { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .result-box .page-downloads .btn { margin-top: 0; }
 
+.target-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.target-row label { display: grid; gap: 6px; font-weight: 600; font-size: 0.92rem; }
+.target-row input { width: 160px; }
+.target-chips { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 2px; }
+.preset {
+  background: #fffaf5;
+  border: 1.5px solid var(--line);
+  color: var(--red-dark);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.preset:hover { border-color: var(--red); }
+.preset.active { background: var(--red); border-color: var(--red); color: #ffffff; }
+
+.check-row {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin-top: 14px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.check-row input { width: 18px; height: 18px; accent-color: var(--red); margin-top: 1px; flex: none; }
+.check-row small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+
 .privacy-strip {
   margin-top: 18px;
   background: #fff7ed;

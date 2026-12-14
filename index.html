@@ -124,9 +124,27 @@
             </div>
             <input type="file" id="compressInput" accept="application/pdf,.pdf" hidden>
             <div class="single-file" id="compressFileInfo" hidden></div>
+            <div class="target-row">
+                <label>Target size (KB)
+                    <input id="compressTargetKb" type="number" min="10" step="10" value="1000">
+                </label>
+                <div class="target-chips" role="group" aria-label="Target size presets">
+                    <button type="button" class="preset" data-kb="200">200 KB</button>
+                    <button type="button" class="preset" data-kb="500">500 KB</button>
+                    <button type="button" class="preset" data-kb="1000">1 MB</button>
+                    <button type="button" class="preset" data-kb="2000">2 MB</button>
+                    <button type="button" class="preset" data-kb="5000">5 MB</button>
+                </div>
+            </div>
+            <label class="check-row">
+                <input type="checkbox" id="compressAllowImages" checked>
+                Allow converting pages to images if needed to hit the target
+                <small>(smallest sizes — page text won't be selectable in that mode)</small>
+            </label>
             <div class="action-row">
                 <button type="button" class="btn primary" id="compressBtn" disabled>Compress PDF</button>
             </div>
+            <p class="fine-print">First tries a lossless structural squeeze. If that's still above your target, pages are re-rendered as JPEGs at decreasing quality until the file fits — or the smallest possible version is offered.</p>
             <div class="result-box" id="compressResult" hidden></div>
         </section>
 

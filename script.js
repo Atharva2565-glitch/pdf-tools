@@ -557,33 +557,173 @@
     }
   }
 
+  /* Target-size compression:
+     1) already under target  -> offer the original
+     2) lossless structural squeeze (object streams) if it fits
+     3) otherwise re-render pages as JPEGs at decreasing quality/scale
+        (PDF.js) until the target is met — text becomes non-selectable
+        in that mode, so it only happens when the user opts in. */
+  var pdfjsPromise = null;
+
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      if (window.pdfjsLib) return resolve(window.pdfjsLib);
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(window.pdfjsLib); };
+      s.onerror = function () { reject(new Error('Could not load the PDF renderer.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function loadPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = loadScriptOnce('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js')
+        .then(function (lib) {
+          lib.GlobalWorkerOptions.workerSrc =
+            'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+          return lib;
+        });
+    }
+    return pdfjsPromise;
+  }
+
+  function canvasToJpegBlob(canvas, quality) {
+    return new Promise(function (resolve) {
+      canvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', quality);
+    });
+  }
+
+  async function rasterCompressToTarget(bytes, targetBytes) {
+    var pdfjs = await loadPdfJs();
+    var src = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+    var attempts = [
+      { scale: 2, q: 0.85 }, { scale: 1.5, q: 0.75 }, { scale: 1.25, q: 0.65 },
+      { scale: 1, q: 0.55 }, { scale: 0.85, q: 0.45 }, { scale: 0.7, q: 0.35 },
+      { scale: 0.55, q: 0.25 }, { scale: 0.4, q: 0.18 }
+    ];
+    var best = null;
+    for (var a = 0; a < attempts.length; a++) {
+      var attempt = attempts[a];
+      var out = await PDFLib.PDFDocument.create();
+      for (var i = 1; i <= src.numPages; i++) {
+        var page = await src.getPage(i);
+        var viewport = page.getViewport({ scale: attempt.scale });
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        var ctx2 = canvas.getContext('2d');
+        ctx2.fillStyle = '#ffffff';
+        ctx2.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx2, viewport: viewport }).promise;
+        if (page.cleanup) page.cleanup();
+        var blob = await canvasToJpegBlob(canvas, attempt.q);
+        var imgBytes = new Uint8Array(await blob.arrayBuffer());
+        var emb = await out.embedJpg(imgBytes);
+        var newPage = out.addPage([viewport.width, viewport.height]);
+        newPage.drawImage(emb, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+      }
+      var saved = await out.save();
+      if (!best || saved.length < best.bytes.length) {
+        best = { bytes: saved, quality: attempt.q, scale: attempt.scale, hit: saved.length <= targetBytes };
+      }
+      if (saved.length <= targetBytes) return best;
+    }
+    if (src.destroy) src.destroy();
+    return best;
+  }
+
+  document.querySelectorAll('.preset[data-kb]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      $('compressTargetKb').value = chip.getAttribute('data-kb');
+      document.querySelectorAll('.preset[data-kb]').forEach(function (c) {
+        c.classList.toggle('active', c === chip);
+      });
+    });
+  });
+
   $('compressBtn').addEventListener('click', async function () {
     if (!guardLib() || !compressFile) return;
     var btn = $('compressBtn');
+    var targetKb = parseFloat($('compressTargetKb').value);
+    if (!Number.isFinite(targetKb) || targetKb < 10) {
+      showToast('Enter a target size of at least 10 KB.');
+      return;
+    }
+    var targetBytes = Math.round(targetKb * 1024);
+    var allowImages = $('compressAllowImages').checked;
     setBusy(btn, true, 'Compressing…');
     try {
       var bytes = await compressFile.arrayBuffer();
-      var doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
-      var outBytes = await doc.save({ useObjectStreams: true });
       var before = bytes.byteLength;
-      var after = outBytes.length;
       var box = $('compressResult');
       box.hidden = false;
       box.innerHTML = '';
       var msg = document.createElement('div');
-      if (after < before) {
-        var savedPct = Math.round((1 - after / before) * 100);
-        msg.innerHTML = 'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(after) + '</b> · saved <b>' + savedPct + '%</b>';
+
+      function showResult(html, outBytes, label, filename) {
+        msg.innerHTML = html;
         box.appendChild(msg);
-        box.appendChild(makeDownloadButton('⬇ Download compressed.pdf', outBytes, 'compressed.pdf'));
-      } else {
-        msg.innerHTML = 'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(after) + '</b> — this file is already optimized, so compressing would not shrink it.';
-        box.appendChild(msg);
-        box.appendChild(makeDownloadButton('⬇ Download original.pdf', new Uint8Array(bytes), 'original.pdf'));
+        box.appendChild(makeDownloadButton(label, outBytes, filename));
       }
-      showToast('Compression done.');
+
+      if (before <= targetBytes) {
+        showResult(
+          'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(before) + '</b> — this file is already under your ' +
+          fmtSize(targetBytes) + ' target, so no compression is needed.',
+          new Uint8Array(bytes), '⬇ Download original.pdf', 'original.pdf');
+        showToast('Already under your target size.');
+        return;
+      }
+
+      var doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      var structural = await doc.save({ useObjectStreams: true });
+
+      if (structural.length <= targetBytes) {
+        var pct1 = Math.round((1 - structural.length / before) * 100);
+        showResult(
+          'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(structural.length) + '</b> · saved <b>' + pct1 + '%</b>' +
+          ' · Mode: lossless structural compression — target met ✓',
+          structural, '⬇ Download compressed.pdf', 'compressed.pdf');
+        showToast('Compressed to your target size.');
+        return;
+      }
+
+      if (!allowImages) {
+        var useStructural = structural.length < before;
+        var afterNoImg = useStructural ? structural.length : before;
+        var pct2 = Math.round((1 - afterNoImg / before) * 100);
+        showResult(
+          'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(afterNoImg) + '</b> · saved <b>' + pct2 + '%</b>' +
+          ' — still above your ' + fmtSize(targetBytes) + ' target. Enable image conversion to go smaller.',
+          useStructural ? structural : new Uint8Array(bytes),
+          useStructural ? '⬇ Download compressed.pdf' : '⬇ Download original.pdf',
+          useStructural ? 'compressed.pdf' : 'original.pdf');
+        showToast('Lossless compression could not reach the target.');
+        return;
+      }
+
+      btn.textContent = 'Re-rendering pages…';
+      var raster = await rasterCompressToTarget(bytes, targetBytes);
+      if (!raster || !raster.bytes) throw new Error('Image recompression failed.');
+
+      var useRaster = raster.bytes.length < structural.length;
+      var finalBytes = useRaster ? raster.bytes : structural;
+      var savedPct = Math.round((1 - finalBytes.length / before) * 100);
+      var modeText = useRaster
+        ? 'Image recompression (quality ' + Math.round(raster.quality * 100) + '%, scale ' + raster.scale + '×) — page text is no longer selectable'
+        : 'Lossless structural compression';
+      var targetText = finalBytes.length <= targetBytes
+        ? 'target met ✓'
+        : 'closest possible to your ' + fmtSize(targetBytes) + ' target';
+
+      showResult(
+        'Before: <b>' + fmtSize(before) + '</b> · After: <b>' + fmtSize(finalBytes.length) + '</b> · saved <b>' + savedPct + '%</b>' +
+        '<br>Mode: ' + modeText + ' · ' + targetText,
+        finalBytes, '⬇ Download compressed.pdf', 'compressed.pdf');
+      showToast(finalBytes.length <= targetBytes ? 'Compressed to your target size.' : 'Smallest possible version ready.');
     } catch (e) {
-      showToast('Could not compress that PDF.');
+      showToast('Could not compress that PDF: ' + (e.message || e));
     } finally {
       setBusy(btn, false);
     }

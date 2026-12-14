@@ -21,8 +21,10 @@ Free PDF utilities that run **100% in your browser** — merge PDFs, turn images
 - **Extract pages** by range — `1-3, 5, 8-10` syntax with validation against the real page count
 - **Every page separate** — one downloadable PDF per page
 
-### 🗜️ Compress PDF
-- Rewrites the file with compressed object streams and reports before/after sizes honestly — if a file is already optimized, it says so and offers the original instead of inflating it
+### 🗜️ Compress PDF — to your target size
+- Set the exact target (KB presets or a custom value): first tries **lossless structural compression** (object streams, text stays selectable) to hit it
+- If still too large, pages are progressively re-rendered as JPEGs at decreasing quality/scale (PDF.js) until the file fits — or the smallest possible version is offered and labelled honestly
+- Already under target? It says so and offers the original. You can also disable image conversion to stay lossless-only
 
 ## Privacy
 
@@ -42,14 +44,15 @@ python -m http.server 8000
 ```
 index.html   # tabbed tools layout (merge / images / split / compress)
 styles.css   # warm paper theme, dropzones, file lists, result boxes
-script.js    # pdf-lib operations (merge, embed images, split, compress),
+script.js    # pdf-lib operations (merge, embed images, split, target-size
+             # compress with PDF.js re-render ladder),
              # drag & drop handling, validation and downloads
 docs/        # screenshot used above
 ```
 
 ## Tech
 
-HTML · CSS · Vanilla JavaScript · pdf-lib (CDN) — no backend, no build step.
+HTML · CSS · Vanilla JavaScript · pdf-lib + PDF.js (CDNs) — no backend, no build step.
 
 ## Author
 
