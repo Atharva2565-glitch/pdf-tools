@@ -1,0 +1,61 @@
+# PDF Tools
+
+Free PDF utilities that run **100% in your browser** — merge PDFs, turn images into a PDF, split/extract pages, and compress files. No uploads, no signup, no watermark, no file-size tricks: your documents never leave your device.
+
+![Merge PDFs panel with two queued files, ready to merge](docs/screenshot.png)
+
+**Live demo:** https://atharva2565-glitch.github.io/pdf-tools/
+
+## Tools
+
+### 🔗 Merge PDFs
+- Drag & drop or browse for multiple PDFs, reorder with ↑/↓, remove any file
+- Downloads one combined `merged.pdf` with the correct total page count
+
+### 🖼️ Images to PDF
+- PNG/JPG uploads with thumbnail preview and reordering
+- Auto portrait/landscape per image (or force A4 orientation), margin options
+- Crisp one-image-per-page output
+
+### ✂️ Split / Extract Pages
+- **Extract pages** by range — `1-3, 5, 8-10` syntax with validation against the real page count
+- **Every page separate** — one downloadable PDF per page
+
+### 🗜️ Compress PDF
+- Rewrites the file with compressed object streams and reports before/after sizes honestly — if a file is already optimized, it says so and offers the original instead of inflating it
+
+## Privacy
+
+Everything is processed locally with [pdf-lib](https://pdf-lib.js.org). Files are read with the File API and never sent anywhere — you can even disconnect after the page loads and keep working.
+
+## Run locally
+
+```bash
+git clone https://github.com/Atharva2565-glitch/pdf-tools.git
+cd pdf-tools
+python -m http.server 8000
+# visit http://localhost:8000   (pdf-lib loads from CDN once)
+```
+
+## Project structure
+
+```
+index.html   # tabbed tools layout (merge / images / split / compress)
+styles.css   # warm paper theme, dropzones, file lists, result boxes
+script.js    # pdf-lib operations (merge, embed images, split, compress),
+             # drag & drop handling, validation and downloads
+docs/        # screenshot used above
+```
+
+## Tech
+
+HTML · CSS · Vanilla JavaScript · pdf-lib (CDN) — no backend, no build step.
+
+## Author
+
+**Atharva Suryawanshi** — BCA student & developer
+Portfolio: https://atharva2565-glitch.github.io/code-with-atharva-portfolio/
+
+## License
+
+MIT — see [LICENSE](LICENSE).

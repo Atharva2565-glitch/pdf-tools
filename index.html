@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#991b1b">
+    <meta name="description" content="PDF Tools — merge PDFs, turn images into PDF, split and extract pages, and compress PDFs. Free, private, 100% in your browser. Files never leave your device.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23dc2626'/%3E%3Ctext x='32' y='44' font-family='monospace' font-size='24' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3EPDF%3C/text%3E%3C/svg%3E">
+    <title>PDF Tools — Merge, Split, Compress &amp; Images to PDF (Free, Private)</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+<body>
+    <main class="shell">
+        <header class="hero">
+            <p class="eyebrow">Free forever · Private by design</p>
+            <h1>PDF <span>Tools</span></h1>
+            <p class="subtitle">Merge, split, compress and create PDFs — right in your browser. Your files are never uploaded anywhere.</p>
+        </header>
+
+        <p class="lib-error" id="libError" hidden>⚠️ The PDF engine (pdf-lib) couldn't load — check your internet connection and reload the page.</p>
+
+        <nav class="tool-tabs" aria-label="PDF tools">
+            <button type="button" class="tool-tab active" data-tool="merge">🔗 Merge PDFs</button>
+            <button type="button" class="tool-tab" data-tool="images">🖼️ Images to PDF</button>
+            <button type="button" class="tool-tab" data-tool="split">✂️ Split / Extract</button>
+            <button type="button" class="tool-tab" data-tool="compress">🗜️ Compress</button>
+        </nav>
+
+        <!-- ============ MERGE ============ -->
+        <section class="card tool-panel" id="panel-merge" aria-label="Merge PDFs">
+            <h2>🔗 Merge PDFs</h2>
+            <p class="panel-sub">Add PDFs in order, rearrange if needed, and download one combined file.</p>
+            <div class="dropzone" id="mergeDrop" tabindex="0" role="button" aria-label="Drop PDF files here or click to browse">
+                <div class="drop-icon">📄</div>
+                <p><b>Drop PDF files here</b> or click to browse</p>
+                <small>Multiple files allowed · order = merge order</small>
+            </div>
+            <input type="file" id="mergeInput" accept="application/pdf,.pdf" multiple hidden>
+            <ul class="file-list" id="mergeList"></ul>
+            <p class="empty-note" id="mergeEmpty">No files yet — add at least 2 PDFs to merge.</p>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="mergeBtn" disabled>Merge PDFs</button>
+                <button type="button" class="btn ghost" id="mergeClearBtn" disabled>Clear all</button>
+            </div>
+            <div class="result-box" id="mergeResult" hidden></div>
+        </section>
+
+        <!-- ============ IMAGES TO PDF ============ -->
+        <section class="card tool-panel" id="panel-images" aria-label="Images to PDF" hidden>
+            <h2>🖼️ Images to PDF</h2>
+            <p class="panel-sub">Turn photos and screenshots into a clean PDF — one image per page, in your chosen order.</p>
+            <div class="dropzone" id="imagesDrop" tabindex="0" role="button" aria-label="Drop image files here or click to browse">
+                <div class="drop-icon">🖼️</div>
+                <p><b>Drop images here</b> or click to browse</p>
+                <small>PNG or JPG · multiple files allowed</small>
+            </div>
+            <input type="file" id="imagesInput" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden>
+            <ul class="file-list" id="imagesList"></ul>
+            <p class="empty-note" id="imagesEmpty">No images yet — add at least 1 image.</p>
+            <div class="options-row">
+                <label>Page orientation
+                    <select id="imagesOrientation">
+                        <option value="auto" selected>Auto (per image)</option>
+                        <option value="portrait">A4 Portrait</option>
+                        <option value="landscape">A4 Landscape</option>
+                    </select>
+                </label>
+                <label>Margin
+                    <select id="imagesMargin">
+                        <option value="36" selected>Normal</option>
+                        <option value="0">None</option>
+                        <option value="72">Wide</option>
+                    </select>
+                </label>
+            </div>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="imagesBtn" disabled>Create PDF</button>
+                <button type="button" class="btn ghost" id="imagesClearBtn" disabled>Clear all</button>
+            </div>
+            <div class="result-box" id="imagesResult" hidden></div>
+        </section>
+
+        <!-- ============ SPLIT ============ -->
+        <section class="card tool-panel" id="panel-split" aria-label="Split PDF" hidden>
+            <h2>✂️ Split / Extract Pages</h2>
+            <p class="panel-sub">Extract specific pages into a new PDF, or split every page into its own file.</p>
+            <div class="dropzone" id="splitDrop" tabindex="0" role="button" aria-label="Drop a PDF file here or click to browse">
+                <div class="drop-icon">✂️</div>
+                <p><b>Drop a PDF here</b> or click to browse</p>
+                <small>One file at a time</small>
+            </div>
+            <input type="file" id="splitInput" accept="application/pdf,.pdf" hidden>
+            <div class="single-file" id="splitFileInfo" hidden></div>
+
+            <div class="split-options">
+                <label class="radio-card">
+                    <input type="radio" name="splitMode" value="extract" checked>
+                    <span><b>Extract pages</b><small>e.g. <span class="mono">1-3, 5, 8-10</span></small></span>
+                </label>
+                <label class="radio-card">
+                    <input type="radio" name="splitMode" value="every">
+                    <span><b>Every page separate</b><small>one downloadable PDF per page</small></span>
+                </label>
+            </div>
+            <label class="range-label">Pages to extract
+                <input id="splitRange" type="text" placeholder="e.g. 1-3, 5" autocomplete="off">
+            </label>
+            <p class="form-error" id="splitError" hidden></p>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="splitBtn" disabled>Extract pages</button>
+            </div>
+            <div class="result-box" id="splitResult" hidden></div>
+        </section>
+
+        <!-- ============ COMPRESS ============ -->
+        <section class="card tool-panel" id="panel-compress" aria-label="Compress PDF" hidden>
+            <h2>🗜️ Compress PDF</h2>
+            <p class="panel-sub">Rewrites the file with compressed object streams — same content, smaller size when the original was unoptimized.</p>
+            <div class="dropzone" id="compressDrop" tabindex="0" role="button" aria-label="Drop a PDF file here or click to browse">
+                <div class="drop-icon">🗜️</div>
+                <p><b>Drop a PDF here</b> or click to browse</p>
+                <small>One file at a time</small>
+            </div>
+            <input type="file" id="compressInput" accept="application/pdf,.pdf" hidden>
+            <div class="single-file" id="compressFileInfo" hidden></div>
+            <div class="action-row">
+                <button type="button" class="btn primary" id="compressBtn" disabled>Compress PDF</button>
+            </div>
+            <div class="result-box" id="compressResult" hidden></div>
+        </section>
+
+        <section class="privacy-strip">
+            🔒 <b>Private by design:</b> everything runs locally with pdf-lib. Your files are never uploaded, stored on a server, or tracked.
+        </section>
+
+        <footer class="foot">
+            PDF Tools by <a href="https://atharva2565-glitch.github.io/code-with-atharva-portfolio/">Atharva Suryawanshi</a> ·
+            Powered by <a href="https://pdf-lib.js.org" target="_blank" rel="noreferrer">pdf-lib</a>
+        </footer>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="script.js"></script>
+</body>
+</html>
